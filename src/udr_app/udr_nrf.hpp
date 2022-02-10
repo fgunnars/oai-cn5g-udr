@@ -36,6 +36,7 @@
 
 #include "logger.hpp"
 #include "udr_config.hpp"
+#include "udr_event.hpp"
 #include "udr_profile.hpp"
 
 namespace oai {
@@ -49,11 +50,24 @@ public:
   std::string udr_instance_id; // UDR instance id
   // timer_id_t timer_udr_heartbeat;
 
-  udr_nrf();
+  udr_nrf(udr_event &ev);
   udr_nrf(udr_nrf const &) = delete;
   void operator=(udr_nrf const &) = delete;
 
   void generate_uuid();
+
+  /*
+   * Start event nf heartbeat procedure
+   * @param [void]
+   * @return void
+   */
+  void start_event_nf_heartbeat(std::string &remoteURI);
+  /*
+   * Trigger NF heartbeat procedure
+   * @param [void]
+   * @return void
+   */
+  void trigger_nf_heartbeat_procedure(uint64_t ms);
 
   /*
    * Generate a UDR profile for this instance
@@ -75,6 +89,10 @@ public:
    * @return void
    */
   void get_udr_api_root(std::string &api_root);
+
+private:
+  udr_event &m_event_sub;
+  bs2::connection task_connection;
 };
 } // namespace app
 } // namespace udr
