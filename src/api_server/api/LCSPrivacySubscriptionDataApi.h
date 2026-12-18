@@ -29,6 +29,7 @@
 
 #include <string>
 
+#include <nlohmann/json.hpp>
 #include "LcsPrivacyData.h"
 
 namespace oai::udr::api {
@@ -47,33 +48,32 @@ class LCSPrivacySubscriptionDataApi {
   void query_lcs_privacy_data_handler(
       const Pistache::Rest::Request& request,
       Pistache::Http::ResponseWriter response);
+  void create_or_update_lcs_privacy_data_handler(
+      const Pistache::Rest::Request& request,
+      Pistache::Http::ResponseWriter response);
+  void delete_lcs_privacy_data_handler(
+      const Pistache::Rest::Request& request,
+      Pistache::Http::ResponseWriter response);
   void lcs_privacy_subscription_data_api_default_handler(
       const Pistache::Rest::Request& request,
       Pistache::Http::ResponseWriter response);
 
   std::shared_ptr<Pistache::Rest::Router> router;
 
-  /// <summary>
-  /// Retrieves the LCS Privacy subscription data of a UE
-  /// </summary>
-  /// <remarks>
-  ///
-  /// </remarks>
-  /// <param name="ueId">UE id</param>
-  /// <param name="fields">attributes to be retrieved (optional, default to
-  /// std::vector&lt;std::string&gt;())</param> <param
-  /// name="supportedFeatures">Supported Features (optional, default to
-  /// &quot;&quot;)</param> <param name="ifNoneMatch">Validator for conditional
-  /// requests, as described in RFC 7232, 3.2 (optional, default to
-  /// &quot;&quot;)</param> <param name="ifModifiedSince">Validator for
-  /// conditional requests, as described in RFC 7232, 3.3 (optional, default to
-  /// &quot;&quot;)</param>
   virtual void query_lcs_privacy_data(
       const std::string& ueId,
       const std::optional<std::vector<std::string>>& fields,
       const std::optional<std::string>& supportedFeatures,
       const std::optional<Pistache::Http::Header::Raw>& ifNoneMatch,
       const std::optional<Pistache::Http::Header::Raw>& ifModifiedSince,
+      Pistache::Http::ResponseWriter& response) = 0;
+
+  virtual void create_or_update_lcs_privacy_data(
+      const std::string& ueId, const nlohmann::json& lcsPrivacyData,
+      Pistache::Http::ResponseWriter& response) = 0;
+
+  virtual void delete_lcs_privacy_data(
+      const std::string& ueId,
       Pistache::Http::ResponseWriter& response) = 0;
 };
 

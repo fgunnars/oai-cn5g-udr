@@ -784,6 +784,80 @@ bool udr_app::handle_update_configuration(
 }
 
 //------------------------------------------------------------------------------
+void udr_app::handle_query_lcs_privacy_data(
+    const std::string& ue_id, nlohmann::json& response_data, uint32_t& code) {
+  Logger::udr_app().info(
+      "[UE Id %s] Retrieve the LCS privacy subscription data", ue_id.c_str());
+
+  std::string imsi   = {};
+  std::string prefix = {};
+  if (!get_supi(ue_id, imsi, prefix)) {
+    code = oai::common::sbi::http_status_code::NOT_FOUND;
+    return;
+  }
+
+  if (db_connector->query_lcs_privacy_data(imsi, response_data)) {
+    code = oai::common::sbi::http_status_code::OK;
+    Logger::udr_app().info(
+        "[UE Id %s] LcsPrivacyData: %s", ue_id.c_str(),
+        response_data.dump().c_str());
+  } else {
+    code = oai::common::sbi::http_status_code::NOT_FOUND;
+  }
+  return;
+}
+
+//------------------------------------------------------------------------------
+void udr_app::handle_create_lcs_privacy_data(
+    const std::string& ue_id, const nlohmann::json& lcs_privacy_data,
+    nlohmann::json& response_data, uint32_t& code) {
+  Logger::udr_app().info(
+      "[UE Id %s] Create or update the LCS privacy subscription data",
+      ue_id.c_str());
+
+  std::string imsi   = {};
+  std::string prefix = {};
+  if (!get_supi(ue_id, imsi, prefix)) {
+    code = oai::common::sbi::http_status_code::NOT_FOUND;
+    return;
+  }
+
+  if (db_connector->create_lcs_privacy_data(
+          imsi, lcs_privacy_data, response_data)) {
+    code = oai::common::sbi::http_status_code::CREATED;
+    Logger::udr_app().info(
+        "[UE Id %s] LcsPrivacyData stored: %s", ue_id.c_str(),
+        response_data.dump().c_str());
+  } else {
+    code = oai::common::sbi::http_status_code::INTERNAL_SERVER_ERROR;
+  }
+  return;
+}
+
+//------------------------------------------------------------------------------
+void udr_app::handle_delete_lcs_privacy_data(
+    const std::string& ue_id, nlohmann::json& response_data, uint32_t& code) {
+  Logger::udr_app().info(
+      "[UE Id %s] Delete the LCS privacy subscription data", ue_id.c_str());
+
+  std::string imsi   = {};
+  std::string prefix = {};
+  if (!get_supi(ue_id, imsi, prefix)) {
+    code = oai::common::sbi::http_status_code::NOT_FOUND;
+    return;
+  }
+
+  if (db_connector->delete_lcs_privacy_data(imsi, response_data)) {
+    code = oai::common::sbi::http_status_code::NO_CONTENT;
+    Logger::udr_app().info(
+        "[UE Id %s] LcsPrivacyData deleted", ue_id.c_str());
+  } else {
+    code = oai::common::sbi::http_status_code::NOT_FOUND;
+  }
+  return;
+}
+
+//------------------------------------------------------------------------------
 bool udr_app::get_supi(
     const std::string& supi_full_format, std::string& supi,
     std::string& prefix) {

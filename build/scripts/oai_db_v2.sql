@@ -243,6 +243,17 @@ CREATE TABLE `SmfSelectionSubscriptionData` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 --
+-- Table structure for table `LcsPrivacySubscriptionData`
+--
+
+CREATE TABLE `LcsPrivacySubscriptionData` (
+  `ueid` varchar(15) NOT NULL,
+  `lpi` json DEFAULT NULL,
+  `unrelatedClass` json DEFAULT NULL,
+  `plmnOperatorClasses` json DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+--
 -- Indexes for dumped tables
 --
 
@@ -293,6 +304,12 @@ ALTER TABLE `SmfRegistrations`
 --
 ALTER TABLE `SmfSelectionSubscriptionData`
   ADD PRIMARY KEY (`ueid`,`servingPlmnid`) USING BTREE;
+
+--
+-- Indexes for table `LcsPrivacySubscriptionData`
+--
+ALTER TABLE `LcsPrivacySubscriptionData`
+  ADD PRIMARY KEY (`ueid`);
 
 --
 -- AUTO_INCREMENT for dumped tables

@@ -51,6 +51,10 @@ constexpr auto DATABASE_SMF_SELECTION_SUBSCRIPTION_DATA =
     "SmfSelectionSubscriptionData";
 constexpr auto DATABASE_SMF_SELECTION_SUBSCRIPTION_DATA_LABEL =
     "SMF Selection Subscription Data";
+constexpr auto DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA =
+    "LcsPrivacySubscriptionData";
+constexpr auto DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL =
+    "LCS Privacy Subscription Data";
 
 typedef enum db_type_s {
   DB_TYPE_UNKNOWN   = 0,

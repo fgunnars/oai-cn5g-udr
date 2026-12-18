@@ -213,3 +213,22 @@ bool cassandra_db::query_smf_select_data(
     nlohmann::json& json_data) {
   return true;
 }
+
+//------------------------------------------------------------------------------
+bool cassandra_db::query_lcs_privacy_data(
+    const std::string& ue_id, nlohmann::json& json_data) {
+  return true;
+}
+
+//------------------------------------------------------------------------------
+bool cassandra_db::create_lcs_privacy_data(
+    const std::string& ue_id, const nlohmann::json& lcs_privacy_data,
+    nlohmann::json& json_data) {
+  return true;
+}
+
+//------------------------------------------------------------------------------
+bool cassandra_db::delete_lcs_privacy_data(
+    const std::string& ue_id, nlohmann::json& json_data) {
+  return true;
+}

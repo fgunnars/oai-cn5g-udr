@@ -339,6 +339,16 @@ class database_wrapper_abstraction {
   virtual bool query_smf_select_data(
       const std::string& ue_id, const std::string& serving_plmn_id,
       nlohmann::json& json_data) = 0;
+
+  virtual bool query_lcs_privacy_data(
+      const std::string& ue_id, nlohmann::json& json_data) = 0;
+
+  virtual bool create_lcs_privacy_data(
+      const std::string& ue_id, const nlohmann::json& lcs_privacy_data,
+      nlohmann::json& json_data) = 0;
+
+  virtual bool delete_lcs_privacy_data(
+      const std::string& ue_id, nlohmann::json& json_data) = 0;
 };
 }  // namespace oai::udr::app
 

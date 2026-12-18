@@ -38,6 +38,7 @@
 #include "SMFRegistrationsCollectionApiImpl.h"
 #include "SMFSelectionSubscriptionDataDocumentApiImpl.h"
 #include "SessionManagementSubscriptionDataApiImpl.h"
+#include "LCSPrivacySubscriptionDataApiImpl.h"
 #include "UDRConfigurationApiImpl.h"
 #include "udr_app.hpp"
 
@@ -86,6 +87,9 @@ class UDRApiServer {
     m_sDMSubscriptionsCollectionApiServer =
         std::make_shared<SDMSubscriptionsCollectionApiImpl>(
             m_router, udr_app_inst, m_address);
+    m_lcsPrivacySubscriptionDataApiServer =
+        std::make_shared<LCSPrivacySubscriptionDataApiImpl>(
+            m_router, udr_app_inst, m_address);
     m_uDRConfigurationApiImpl =
         std::make_shared<UDRConfigurationApiImpl>(m_router, udr_app_inst);
   }
@@ -119,6 +123,8 @@ class UDRApiServer {
       m_sDMSubscriptionDocumentApiServer;
   std::shared_ptr<SDMSubscriptionsCollectionApiImpl>
       m_sDMSubscriptionsCollectionApiServer;
+  std::shared_ptr<LCSPrivacySubscriptionDataApiImpl>
+      m_lcsPrivacySubscriptionDataApiServer;
   std::shared_ptr<UDRConfigurationApiImpl> m_uDRConfigurationApiImpl;
   std::string m_address;
 };

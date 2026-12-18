@@ -16,6 +16,8 @@
 
 #include "LCSPrivacySubscriptionDataApiImpl.h"
 
+#include <nlohmann/json.hpp>
+
 #include "logger.hpp"
 #include "udr_app.hpp"
 
@@ -37,8 +39,49 @@ void LCSPrivacySubscriptionDataApiImpl::query_lcs_privacy_data(
     const std::optional<Pistache::Http::Header::Raw>& ifNoneMatch,
     const std::optional<Pistache::Http::Header::Raw>& ifModifiedSince,
     Pistache::Http::ResponseWriter& response) {
-  response.send(
-      Pistache::Http::Code::Ok, "This API has not been implemented yet!\n");
+  nlohmann::json response_data = {};
+  Pistache::Http::Code code    = {};
+  uint32_t http_code           = 0;
+
+  m_udr_app->handle_query_lcs_privacy_data(ueId, response_data, http_code);
+
+  code = static_cast<Pistache::Http::Code>(http_code);
+  Logger::udr_server().debug("HTTP Response code %d.\n", (int) code);
+  response.headers().add<Pistache::Http::Header::ContentType>(
+      Pistache::Http::Mime::MediaType("application/json"));
+  response.send(code, response_data.dump().c_str());
+}
+
+void LCSPrivacySubscriptionDataApiImpl::create_or_update_lcs_privacy_data(
+    const std::string& ueId, const nlohmann::json& lcsPrivacyData,
+    Pistache::Http::ResponseWriter& response) {
+  nlohmann::json response_data = {};
+  Pistache::Http::Code code    = {};
+  uint32_t http_code           = 0;
+
+  m_udr_app->handle_create_lcs_privacy_data(
+      ueId, lcsPrivacyData, response_data, http_code);
+
+  code = static_cast<Pistache::Http::Code>(http_code);
+  Logger::udr_server().debug("HTTP Response code %d.\n", (int) code);
+  response.headers().add<Pistache::Http::Header::ContentType>(
+      Pistache::Http::Mime::MediaType("application/json"));
+  response.send(code, response_data.dump().c_str());
+}
+
+void LCSPrivacySubscriptionDataApiImpl::delete_lcs_privacy_data(
+    const std::string& ueId, Pistache::Http::ResponseWriter& response) {
+  nlohmann::json response_data = {};
+  Pistache::Http::Code code    = {};
+  uint32_t http_code           = 0;
+
+  m_udr_app->handle_delete_lcs_privacy_data(ueId, response_data, http_code);
+
+  code = static_cast<Pistache::Http::Code>(http_code);
+  Logger::udr_server().debug("HTTP Response code %d.\n", (int) code);
+  response.headers().add<Pistache::Http::Header::ContentType>(
+      Pistache::Http::Mime::MediaType("application/json"));
+  response.send(code, response_data.dump().c_str());
 }
 
 }  // namespace oai::udr::api

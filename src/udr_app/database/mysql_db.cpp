@@ -12,6 +12,10 @@
 
 #include "AccessAndMobilitySubscriptionData.h"
 #include "AuthenticationSubscription.h"
+#include "LcsPrivacyData.h"
+#include "Lpi.h"
+#include "PlmnOperatorClass.h"
+#include "UnrelatedClass.h"
 #include "PatchOperation_anyOf.h"
 #include "ProblemDetails.h"
 #include "SdmSubscription.h"
@@ -3058,5 +3062,164 @@ bool mysql_db::query_smf_select_data(
   }
 
   mysql_free_result(res);
+  return true;
+}
+
+//------------------------------------------------------------------------------
+bool mysql_db::query_lcs_privacy_data(
+    const std::string& ue_id, nlohmann::json& json_data) {
+  if (!check_connection_status()) return false;
+
+  MYSQL_RES* res     = nullptr;
+  MYSQL_ROW row      = {};
+  MYSQL_FIELD* field = nullptr;
+
+  LcsPrivacyData lcs_privacy_data = {};
+  Logger::udr_db().debug(
+      "[UE Id %s] Handle Query LCS Privacy Data", ue_id);
+
+  const std::string query =
+      "SELECT * FROM " +
+      std::string(DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA) +
+      " WHERE ueid='" + ue_id + "'";
+
+  Logger::udr_db().debug("[UE Id %s] SQL Query: %s", ue_id, query);
+
+  if (mysql_real_query(
+          &mysql_connector, query.c_str(), (unsigned long) query.size())) {
+    Logger::udr_db().error(
+        "[UE Id %s] mysql_real_query failure！ SQL Query %s", ue_id, query);
+    return false;
+  }
+
+  res = mysql_store_result(&mysql_connector);
+  if (res == nullptr) {
+    Logger::udr_db().error(
+        "[UE Id %s] %s mysql_store_result failure！ SQL Query %s", ue_id,
+        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, query);
+    return false;
+  }
+
+  row = mysql_fetch_row(res);
+
+  if (row != nullptr) {
+    for (int i = 0; (field = mysql_fetch_field(res)); i++) {
+      try {
+        if (boost::iequals("lpi", field->name) && row[i] != nullptr) {
+          Lpi lpi;
+          nlohmann::json::parse(row[i]).get_to(lpi);
+          lcs_privacy_data.setLpi(lpi);
+        } else if (
+            boost::iequals("unrelatedClass", field->name) &&
+            row[i] != nullptr) {
+          UnrelatedClass unrelated_class;
+          nlohmann::json::parse(row[i]).get_to(unrelated_class);
+          lcs_privacy_data.setUnrelatedClass(unrelated_class);
+        } else if (
+            boost::iequals("plmnOperatorClasses", field->name) &&
+            row[i] != nullptr) {
+          std::vector<PlmnOperatorClass> plmn_operator_classes;
+          nlohmann::json::parse(row[i]).get_to(plmn_operator_classes);
+          lcs_privacy_data.setPlmnOperatorClasses(plmn_operator_classes);
+        }
+      } catch (std::exception& e) {
+        Logger::udr_db().error(
+            "[UE Id %s] %s: error parsing field %s: %s", ue_id,
+            DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, field->name,
+            e.what());
+      }
+    }
+
+    nlohmann::json j;
+    to_json(j, lcs_privacy_data);
+    json_data = j;
+
+    Logger::udr_db().debug(
+        "[UE Id %s] %s GET: %s", ue_id,
+        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, j.dump());
+  } else {
+    Logger::udr_db().error(
+        "[UE Id %s] %s no data！SQL Query: %s", ue_id,
+        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, query);
+  }
+
+  mysql_free_result(res);
+  return true;
+}
+
+//------------------------------------------------------------------------------
+bool mysql_db::create_lcs_privacy_data(
+    const std::string& ue_id, const nlohmann::json& lcs_privacy_data,
+    nlohmann::json& json_data) {
+  if (!check_connection_status()) return false;
+
+  Logger::udr_db().debug(
+      "[UE Id %s] Handle Create/Update LCS Privacy Data", ue_id);
+
+  std::string lpi_str             = "{}";
+  std::string unrelated_class_str = "null";
+  std::string plmn_operator_str   = "null";
+
+  if (lcs_privacy_data.contains("lpi")) {
+    lpi_str = lcs_privacy_data["lpi"].dump();
+  }
+  if (lcs_privacy_data.contains("unrelatedClass")) {
+    unrelated_class_str = lcs_privacy_data["unrelatedClass"].dump();
+  }
+  if (lcs_privacy_data.contains("plmnOperatorClasses")) {
+    plmn_operator_str = lcs_privacy_data["plmnOperatorClasses"].dump();
+  }
+
+  const std::string query =
+      "REPLACE INTO " +
+      std::string(DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA) +
+      " SET ueid='" + ue_id + "'" +
+      ",lpi='" + lpi_str + "'" +
+      ",unrelatedClass='" + unrelated_class_str + "'" +
+      ",plmnOperatorClasses='" + plmn_operator_str + "'";
+
+  Logger::udr_db().debug("[UE Id %s] SQL Query: %s", ue_id, query);
+
+  if (mysql_real_query(
+          &mysql_connector, query.c_str(), (unsigned long) query.size())) {
+    Logger::udr_db().error(
+        "[UE Id %s] %s mysql_real_query failure! SQL Query %s", ue_id,
+        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, query);
+    return false;
+  }
+
+  json_data = lcs_privacy_data;
+  Logger::udr_db().debug(
+      "[UE Id %s] %s REPLACE - successful", ue_id,
+      DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL);
+  return true;
+}
+
+//------------------------------------------------------------------------------
+bool mysql_db::delete_lcs_privacy_data(
+    const std::string& ue_id, nlohmann::json& json_data) {
+  if (!check_connection_status()) return false;
+
+  Logger::udr_db().debug(
+      "[UE Id %s] Handle Delete LCS Privacy Data", ue_id);
+
+  const std::string query =
+      "DELETE FROM " +
+      std::string(DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA) +
+      " WHERE ueid='" + ue_id + "'";
+
+  Logger::udr_db().debug("[UE Id %s] SQL Query: %s", ue_id, query);
+
+  if (mysql_real_query(
+          &mysql_connector, query.c_str(), (unsigned long) query.size())) {
+    Logger::udr_db().error(
+        "[UE Id %s] %s mysql_real_query failure! SQL Query %s", ue_id,
+        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, query);
+    return false;
+  }
+
+  Logger::udr_db().debug(
+      "[UE Id %s] %s DELETE - successful", ue_id,
+      DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL);
   return true;
 }

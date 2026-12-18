@@ -239,6 +239,25 @@ class database_wrapper : public database_wrapper_abstraction {
     return derived->query_smf_select_data(ue_id, serving_plmn_id, json_data);
   }
 
+  bool query_lcs_privacy_data(
+      const std::string& ue_id, nlohmann::json& json_data) override {
+    auto derived = static_cast<DerivedT*>(this);
+    return derived->query_lcs_privacy_data(ue_id, json_data);
+  }
+
+  bool create_lcs_privacy_data(
+      const std::string& ue_id, const nlohmann::json& lcs_privacy_data,
+      nlohmann::json& json_data) override {
+    auto derived = static_cast<DerivedT*>(this);
+    return derived->create_lcs_privacy_data(ue_id, lcs_privacy_data, json_data);
+  }
+
+  bool delete_lcs_privacy_data(
+      const std::string& ue_id, nlohmann::json& json_data) override {
+    auto derived = static_cast<DerivedT*>(this);
+    return derived->delete_lcs_privacy_data(ue_id, json_data);
+  }
+
  protected:
 };
 }  // namespace oai::udr::app

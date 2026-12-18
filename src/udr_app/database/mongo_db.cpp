@@ -1697,3 +1697,28 @@ bool mongo_db::query_smf_select_data(
     return false;
   }
 }
+
+//------------------------------------------------------------------------------
+bool mongo_db::query_lcs_privacy_data(
+    const std::string& ue_id, nlohmann::json& json_data) {
+  Logger::udr_db().info(
+      "[UE Id %s] MongoDB query_lcs_privacy_data not implemented", ue_id);
+  return false;
+}
+
+//------------------------------------------------------------------------------
+bool mongo_db::create_lcs_privacy_data(
+    const std::string& ue_id, const nlohmann::json& lcs_privacy_data,
+    nlohmann::json& json_data) {
+  Logger::udr_db().info(
+      "[UE Id %s] MongoDB create_lcs_privacy_data not implemented", ue_id);
+  return false;
+}
+
+//------------------------------------------------------------------------------
+bool mongo_db::delete_lcs_privacy_data(
+    const std::string& ue_id, nlohmann::json& json_data) {
+  Logger::udr_db().info(
+      "[UE Id %s] MongoDB delete_lcs_privacy_data not implemented", ue_id);
+  return false;
+}

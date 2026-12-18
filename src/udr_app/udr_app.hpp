@@ -362,6 +362,16 @@ class udr_app {
       const std::string& ue_id, const std::string& serving_plmn_id,
       nlohmann::json& response_data, uint32_t& code);
 
+  void handle_query_lcs_privacy_data(
+      const std::string& ue_id, nlohmann::json& response_data, uint32_t& code);
+
+  void handle_create_lcs_privacy_data(
+      const std::string& ue_id, const nlohmann::json& lcs_privacy_data,
+      nlohmann::json& response_data, uint32_t& code);
+
+  void handle_delete_lcs_privacy_data(
+      const std::string& ue_id, nlohmann::json& response_data, uint32_t& code);
+
   /*
    * Get the current UDR's configuration
    * @param [nlohmann::json&]: config_info: UDR configuration

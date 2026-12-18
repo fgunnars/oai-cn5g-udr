@@ -48,6 +48,23 @@ void LCSPrivacySubscriptionDataApi::setupRoutes() {
           &LCSPrivacySubscriptionDataApi::query_lcs_privacy_data_handler,
           this));
 
+  Routes::Put(
+      *router,
+      udr_sbi_helper::UdrDataRepositoryServiceBase +
+          udr_sbi_helper::UdrDrPathSubscriptionDataLcsPrivacyData,
+      Routes::bind(
+          &LCSPrivacySubscriptionDataApi::
+              create_or_update_lcs_privacy_data_handler,
+          this));
+
+  Routes::Delete(
+      *router,
+      udr_sbi_helper::UdrDataRepositoryServiceBase +
+          udr_sbi_helper::UdrDrPathSubscriptionDataLcsPrivacyData,
+      Routes::bind(
+          &LCSPrivacySubscriptionDataApi::delete_lcs_privacy_data_handler,
+          this));
+
   // Default handler, called when a route is not found
   router->addCustomHandler(Routes::bind(
       &LCSPrivacySubscriptionDataApi::
@@ -101,6 +118,50 @@ void LCSPrivacySubscriptionDataApi::query_lcs_privacy_data_handler(
     return;
   } catch (std::exception& e) {
     // send a 500 error
+    response.send(Pistache::Http::Code::Internal_Server_Error, e.what());
+    return;
+  }
+}
+
+void LCSPrivacySubscriptionDataApi::create_or_update_lcs_privacy_data_handler(
+    const Pistache::Rest::Request& request,
+    Pistache::Http::ResponseWriter response) {
+  if (!request.hasParam(":ueId")) {
+    response.send(Pistache::Http::Code::Bad_Request);
+    return;
+  }
+  auto ueId = request.param(":ueId").as<std::string>();
+
+  try {
+    nlohmann::json lcsPrivacyData = nlohmann::json::parse(request.body());
+    this->create_or_update_lcs_privacy_data(ueId, lcsPrivacyData, response);
+  } catch (nlohmann::detail::exception& e) {
+    response.send(Pistache::Http::Code::Bad_Request, e.what());
+    return;
+  } catch (Pistache::Http::HttpError& e) {
+    response.send(static_cast<Pistache::Http::Code>(e.code()), e.what());
+    return;
+  } catch (std::exception& e) {
+    response.send(Pistache::Http::Code::Internal_Server_Error, e.what());
+    return;
+  }
+}
+
+void LCSPrivacySubscriptionDataApi::delete_lcs_privacy_data_handler(
+    const Pistache::Rest::Request& request,
+    Pistache::Http::ResponseWriter response) {
+  if (!request.hasParam(":ueId")) {
+    response.send(Pistache::Http::Code::Bad_Request);
+    return;
+  }
+  auto ueId = request.param(":ueId").as<std::string>();
+
+  try {
+    this->delete_lcs_privacy_data(ueId, response);
+  } catch (Pistache::Http::HttpError& e) {
+    response.send(static_cast<Pistache::Http::Code>(e.code()), e.what());
+    return;
+  } catch (std::exception& e) {
     response.send(Pistache::Http::Code::Internal_Server_Error, e.what());
     return;
   }

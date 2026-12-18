@@ -25,6 +25,7 @@
 
 #include <LCSPrivacySubscriptionDataApi.h>
 #include <pistache/http.h>
+#include <nlohmann/json.hpp>
 #include <optional>
 
 #include "LcsPrivacyData.h"
@@ -53,6 +54,14 @@ class LCSPrivacySubscriptionDataApiImpl
       const std::optional<std::string>& supportedFeatures,
       const std::optional<Pistache::Http::Header::Raw>& ifNoneMatch,
       const std::optional<Pistache::Http::Header::Raw>& ifModifiedSince,
+      Pistache::Http::ResponseWriter& response);
+
+  void create_or_update_lcs_privacy_data(
+      const std::string& ueId, const nlohmann::json& lcsPrivacyData,
+      Pistache::Http::ResponseWriter& response);
+
+  void delete_lcs_privacy_data(
+      const std::string& ueId,
       Pistache::Http::ResponseWriter& response);
 };
 

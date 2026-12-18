@@ -119,6 +119,16 @@ class cassandra_db : public database_wrapper<cassandra_db> {
       const std::string& ue_id, const std::string& serving_plmn_id,
       nlohmann::json& json_data);
 
+  bool query_lcs_privacy_data(
+      const std::string& ue_id, nlohmann::json& json_data);
+
+  bool create_lcs_privacy_data(
+      const std::string& ue_id, const nlohmann::json& lcs_privacy_data,
+      nlohmann::json& json_data);
+
+  bool delete_lcs_privacy_data(
+      const std::string& ue_id, nlohmann::json& json_data);
+
  private:
   // cassandra_connector;
 };
