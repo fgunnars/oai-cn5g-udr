@@ -58,6 +58,16 @@ class LCSPrivacySubscriptionDataApi {
       const Pistache::Rest::Request& request,
       Pistache::Http::ResponseWriter response);
 
+  void mml_command_handler(
+      const Pistache::Rest::Request& request,
+      Pistache::Http::ResponseWriter response);
+  void batch_provision_handler(
+      const Pistache::Rest::Request& request,
+      Pistache::Http::ResponseWriter response);
+  void batch_delete_handler(
+      const Pistache::Rest::Request& request,
+      Pistache::Http::ResponseWriter response);
+
   std::shared_ptr<Pistache::Rest::Router> router;
 
   virtual void query_lcs_privacy_data(
@@ -74,6 +84,18 @@ class LCSPrivacySubscriptionDataApi {
 
   virtual void delete_lcs_privacy_data(
       const std::string& ueId,
+      Pistache::Http::ResponseWriter& response) = 0;
+
+  virtual void handle_mml(
+      const std::string& body,
+      Pistache::Http::ResponseWriter& response) = 0;
+
+  virtual void handle_batch_provision(
+      const nlohmann::json& requestBody,
+      Pistache::Http::ResponseWriter& response) = 0;
+
+  virtual void handle_batch_delete(
+      const nlohmann::json& requestBody,
       Pistache::Http::ResponseWriter& response) = 0;
 };
 

@@ -84,4 +84,48 @@ void LCSPrivacySubscriptionDataApiImpl::delete_lcs_privacy_data(
   response.send(code, response_data.dump().c_str());
 }
 
+void LCSPrivacySubscriptionDataApiImpl::handle_mml(
+    const std::string& body, Pistache::Http::ResponseWriter& response) {
+  std::string response_text;
+  uint32_t http_code = 0;
+
+  m_udr_app->handle_mml_command(body, response_text, http_code);
+
+  auto code = static_cast<Pistache::Http::Code>(http_code);
+  Logger::udr_server().debug("HTTP Response code %d.\n", (int) code);
+  response.headers().add<Pistache::Http::Header::ContentType>(
+      Pistache::Http::Mime::MediaType("text/plain"));
+  response.send(code, response_text);
+}
+
+void LCSPrivacySubscriptionDataApiImpl::handle_batch_provision(
+    const nlohmann::json& requestBody,
+    Pistache::Http::ResponseWriter& response) {
+  nlohmann::json response_data = {};
+  uint32_t http_code           = 0;
+
+  m_udr_app->handle_batch_provision(requestBody, response_data, http_code);
+
+  auto code = static_cast<Pistache::Http::Code>(http_code);
+  Logger::udr_server().debug("HTTP Response code %d.\n", (int) code);
+  response.headers().add<Pistache::Http::Header::ContentType>(
+      Pistache::Http::Mime::MediaType("application/json"));
+  response.send(code, response_data.dump().c_str());
+}
+
+void LCSPrivacySubscriptionDataApiImpl::handle_batch_delete(
+    const nlohmann::json& requestBody,
+    Pistache::Http::ResponseWriter& response) {
+  nlohmann::json response_data = {};
+  uint32_t http_code           = 0;
+
+  m_udr_app->handle_batch_delete(requestBody, response_data, http_code);
+
+  auto code = static_cast<Pistache::Http::Code>(http_code);
+  Logger::udr_server().debug("HTTP Response code %d.\n", (int) code);
+  response.headers().add<Pistache::Http::Header::ContentType>(
+      Pistache::Http::Mime::MediaType("application/json"));
+  response.send(code, response_data.dump().c_str());
+}
+
 }  // namespace oai::udr::api

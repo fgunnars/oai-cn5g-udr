@@ -5,6 +5,7 @@
 #include "udr_app.hpp"
 
 #include "3gpp_29.500.h"
+#include "lcs_mml_handler.hpp"
 #include "AccessAndMobilitySubscriptionData.h"
 #include "AuthenticationSubscription.h"
 #include "cassandra_db.hpp"
@@ -37,6 +38,8 @@ udr_app::udr_app(const std::string& config_file, udr_event& ev)
   } else {
     db_connector = std::make_shared<mongo_db>(ev);
   }
+
+  m_mml_handler = std::make_unique<lcs_mml_handler>(this);
 }
 
 //------------------------------------------------------------------------------
@@ -876,4 +879,90 @@ bool udr_app::get_supi(
     supi = supi_full_format;
   }
   return true;
+}
+
+//------------------------------------------------------------------------------
+void udr_app::handle_mml_command(
+    const std::string& body, std::string& response_text, uint32_t& code) {
+  Logger::udr_app().info("Handle MML command");
+  response_text = m_mml_handler->execute_all(body);
+  code = oai::common::sbi::http_status_code::OK;
+}
+
+//------------------------------------------------------------------------------
+void udr_app::handle_batch_provision(
+    const nlohmann::json& request_body,
+    nlohmann::json& response_data, uint32_t& code) {
+  Logger::udr_app().info("Handle batch provision");
+
+  if (!request_body.contains("ueids") ||
+      !request_body["ueids"].is_array() ||
+      !request_body.contains("lcsPrivacyData")) {
+    response_data = {{"error", "missing ueids array or lcsPrivacyData"}};
+    code = oai::common::sbi::http_status_code::BAD_REQUEST;
+    return;
+  }
+
+  auto& ueids = request_body["ueids"];
+  if (ueids.size() > 1000) {
+    response_data = {{"error", "batch size exceeds limit of 1000"}};
+    code = oai::common::sbi::http_status_code::BAD_REQUEST;
+    return;
+  }
+
+  auto& lcs_data = request_body["lcsPrivacyData"];
+  nlohmann::json results = nlohmann::json::array();
+
+  for (auto& ueid_val : ueids) {
+    std::string imsi = ueid_val.get<std::string>();
+    std::string ue_id = "imsi-" + imsi;
+
+    nlohmann::json resp;
+    uint32_t op_code = 0;
+    handle_create_lcs_privacy_data(ue_id, lcs_data, resp, op_code);
+
+    std::string status = (op_code == 201) ? "created" : "failed";
+    results.push_back({{"ueid", imsi}, {"status", status}});
+  }
+
+  response_data = {{"results", results}};
+  code = oai::common::sbi::http_status_code::OK;
+}
+
+//------------------------------------------------------------------------------
+void udr_app::handle_batch_delete(
+    const nlohmann::json& request_body,
+    nlohmann::json& response_data, uint32_t& code) {
+  Logger::udr_app().info("Handle batch delete");
+
+  if (!request_body.contains("ueids") ||
+      !request_body["ueids"].is_array()) {
+    response_data = {{"error", "missing ueids array"}};
+    code = oai::common::sbi::http_status_code::BAD_REQUEST;
+    return;
+  }
+
+  auto& ueids = request_body["ueids"];
+  if (ueids.size() > 1000) {
+    response_data = {{"error", "batch size exceeds limit of 1000"}};
+    code = oai::common::sbi::http_status_code::BAD_REQUEST;
+    return;
+  }
+
+  nlohmann::json results = nlohmann::json::array();
+
+  for (auto& ueid_val : ueids) {
+    std::string imsi = ueid_val.get<std::string>();
+    std::string ue_id = "imsi-" + imsi;
+
+    nlohmann::json resp;
+    uint32_t op_code = 0;
+    handle_delete_lcs_privacy_data(ue_id, resp, op_code);
+
+    std::string status = (op_code == 204) ? "deleted" : "not_found";
+    results.push_back({{"ueid", imsi}, {"status", status}});
+  }
+
+  response_data = {{"results", results}};
+  code = oai::common::sbi::http_status_code::OK;
 }

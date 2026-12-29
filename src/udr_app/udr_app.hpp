@@ -9,6 +9,7 @@
 #include <pistache/http.h>
 
 #include <nlohmann/json.hpp>
+#include <memory>
 #include <string>
 
 #include "Amf3GppAccessRegistration.h"
@@ -372,6 +373,17 @@ class udr_app {
   void handle_delete_lcs_privacy_data(
       const std::string& ue_id, nlohmann::json& response_data, uint32_t& code);
 
+  void handle_mml_command(
+      const std::string& body, std::string& response_text, uint32_t& code);
+
+  void handle_batch_provision(
+      const nlohmann::json& request_body,
+      nlohmann::json& response_data, uint32_t& code);
+
+  void handle_batch_delete(
+      const nlohmann::json& request_body,
+      nlohmann::json& response_data, uint32_t& code);
+
   /*
    * Get the current UDR's configuration
    * @param [nlohmann::json&]: config_info: UDR configuration
@@ -395,6 +407,7 @@ class udr_app {
  private:
   udr_event& event_sub;
   std::shared_ptr<database_wrapper_abstraction> db_connector;
+  std::unique_ptr<lcs_mml_handler> m_mml_handler;
 };
 }  // namespace app
 }  // namespace udr

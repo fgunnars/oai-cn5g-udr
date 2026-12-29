@@ -16,10 +16,11 @@ include_directories(${SRC_TOP_DIR}/${MOUNTED_COMMON}/utils)
 
 add_library (UDR STATIC
   udr_app.cpp
-  udr_config.cpp 
-  udr_config_yaml.cpp 
+  udr_config.cpp
+  udr_config_yaml.cpp
+  lcs_mml_handler.cpp
   sbi/udr_profile.cpp
-  sbi/udr_nrf.cpp 
+  sbi/udr_nrf.cpp
   event_handling/udr_event.cpp
   event_handling/task_manager.cpp
   database/mysql_db.cpp

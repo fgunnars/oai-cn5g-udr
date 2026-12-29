@@ -63,6 +63,18 @@ class LCSPrivacySubscriptionDataApiImpl
   void delete_lcs_privacy_data(
       const std::string& ueId,
       Pistache::Http::ResponseWriter& response);
+
+  void handle_mml(
+      const std::string& body,
+      Pistache::Http::ResponseWriter& response) override;
+
+  void handle_batch_provision(
+      const nlohmann::json& requestBody,
+      Pistache::Http::ResponseWriter& response) override;
+
+  void handle_batch_delete(
+      const nlohmann::json& requestBody,
+      Pistache::Http::ResponseWriter& response) override;
 };
 
 }  // namespace oai::udr::api

@@ -65,6 +65,24 @@ void LCSPrivacySubscriptionDataApi::setupRoutes() {
           &LCSPrivacySubscriptionDataApi::delete_lcs_privacy_data_handler,
           this));
 
+  Routes::Post(
+      *router,
+      "/lcs-provisioning/v1/mml",
+      Routes::bind(
+          &LCSPrivacySubscriptionDataApi::mml_command_handler, this));
+
+  Routes::Post(
+      *router,
+      "/lcs-provisioning/v1/lcs-privacy-data/batch",
+      Routes::bind(
+          &LCSPrivacySubscriptionDataApi::batch_provision_handler, this));
+
+  Routes::Post(
+      *router,
+      "/lcs-provisioning/v1/lcs-privacy-data/batch-delete",
+      Routes::bind(
+          &LCSPrivacySubscriptionDataApi::batch_delete_handler, this));
+
   // Default handler, called when a route is not found
   router->addCustomHandler(Routes::bind(
       &LCSPrivacySubscriptionDataApi::
@@ -164,6 +182,43 @@ void LCSPrivacySubscriptionDataApi::delete_lcs_privacy_data_handler(
   } catch (std::exception& e) {
     response.send(Pistache::Http::Code::Internal_Server_Error, e.what());
     return;
+  }
+}
+
+void LCSPrivacySubscriptionDataApi::mml_command_handler(
+    const Pistache::Rest::Request& request,
+    Pistache::Http::ResponseWriter response) {
+  try {
+    std::string body = request.body();
+    this->handle_mml(body, response);
+  } catch (std::exception& e) {
+    response.send(Pistache::Http::Code::Internal_Server_Error, e.what());
+  }
+}
+
+void LCSPrivacySubscriptionDataApi::batch_provision_handler(
+    const Pistache::Rest::Request& request,
+    Pistache::Http::ResponseWriter response) {
+  try {
+    nlohmann::json requestBody = nlohmann::json::parse(request.body());
+    this->handle_batch_provision(requestBody, response);
+  } catch (nlohmann::detail::exception& e) {
+    response.send(Pistache::Http::Code::Bad_Request, e.what());
+  } catch (std::exception& e) {
+    response.send(Pistache::Http::Code::Internal_Server_Error, e.what());
+  }
+}
+
+void LCSPrivacySubscriptionDataApi::batch_delete_handler(
+    const Pistache::Rest::Request& request,
+    Pistache::Http::ResponseWriter response) {
+  try {
+    nlohmann::json requestBody = nlohmann::json::parse(request.body());
+    this->handle_batch_delete(requestBody, response);
+  } catch (nlohmann::detail::exception& e) {
+    response.send(Pistache::Http::Code::Bad_Request, e.what());
+  } catch (std::exception& e) {
+    response.send(Pistache::Http::Code::Internal_Server_Error, e.what());
   }
 }
 
