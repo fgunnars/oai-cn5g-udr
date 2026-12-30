@@ -5,8 +5,11 @@
 #pragma once
 
 #include <cstdarg>
+#include <cstdlib>
 #include <stdexcept>
 #include <vector>
+#include <spdlog/spdlog.h>
+#include <spdlog/pattern_formatter.h>
 #include "logger_base.hpp"
 
 static const std::string CONFIG      = "config";
@@ -57,5 +60,16 @@ class Logger : public oai::logger::logger_common {
   }
   static const oai::logger::printf_logger& udr_db() {
     return oai::logger::logger_registry::get_logger(UDR_DB);
+  }
+
+  static void apply_json_format_if_configured() {
+    const char* fmt = std::getenv("OAI_LOG_FORMAT");
+    if (fmt && std::string(fmt) == "json") {
+      std::string pattern =
+          R"({"ts":"%Y-%m-%dT%H:%M:%S.%fZ","level":"%l","logger":"%n","msg":"%v"})";
+      spdlog::apply_all([&pattern](std::shared_ptr<spdlog::logger> l) {
+        l->set_pattern(pattern);
+      });
+    }
   }
 };

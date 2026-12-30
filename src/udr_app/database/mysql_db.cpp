@@ -3070,64 +3070,128 @@ bool mysql_db::query_lcs_privacy_data(
     const std::string& ue_id, nlohmann::json& json_data) {
   if (!check_connection_status()) return false;
 
-  MYSQL_RES* res     = nullptr;
-  MYSQL_ROW row      = {};
-  MYSQL_FIELD* field = nullptr;
-
   LcsPrivacyData lcs_privacy_data = {};
   Logger::udr_db().debug(
       "[UE Id %s] Handle Query LCS Privacy Data", ue_id);
 
   const std::string query =
-      "SELECT * FROM " +
+      "SELECT lpi, unrelatedClass, plmnOperatorClasses FROM " +
       std::string(DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA) +
-      " WHERE ueid='" + ue_id + "'";
+      " WHERE ueid = ?";
 
-  Logger::udr_db().debug("[UE Id %s] SQL Query: %s", ue_id, query);
-
-  if (mysql_real_query(
-          &mysql_connector, query.c_str(), (unsigned long) query.size())) {
+  MYSQL_STMT* stmt = mysql_stmt_init(&mysql_connector);
+  if (!stmt) {
     Logger::udr_db().error(
-        "[UE Id %s] mysql_real_query failure！ SQL Query %s", ue_id, query);
+        "[UE Id %s] mysql_stmt_init failed", ue_id);
     return false;
   }
 
-  res = mysql_store_result(&mysql_connector);
-  if (res == nullptr) {
+  if (mysql_stmt_prepare(stmt, query.c_str(), query.size())) {
     Logger::udr_db().error(
-        "[UE Id %s] %s mysql_store_result failure！ SQL Query %s", ue_id,
-        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, query);
+        "[UE Id %s] mysql_stmt_prepare failed: %s", ue_id,
+        mysql_stmt_error(stmt));
+    mysql_stmt_close(stmt);
     return false;
   }
 
-  row = mysql_fetch_row(res);
+  MYSQL_BIND bind_param[1] = {};
+  unsigned long ue_id_len = ue_id.size();
+  bind_param[0].buffer_type   = MYSQL_TYPE_STRING;
+  bind_param[0].buffer        = const_cast<char*>(ue_id.c_str());
+  bind_param[0].buffer_length = ue_id.size();
+  bind_param[0].length        = &ue_id_len;
 
-  if (row != nullptr) {
-    for (int i = 0; (field = mysql_fetch_field(res)); i++) {
-      try {
-        if (boost::iequals("lpi", field->name) && row[i] != nullptr) {
-          Lpi lpi;
-          nlohmann::json::parse(row[i]).get_to(lpi);
-          lcs_privacy_data.setLpi(lpi);
-        } else if (
-            boost::iequals("unrelatedClass", field->name) &&
-            row[i] != nullptr) {
+  if (mysql_stmt_bind_param(stmt, bind_param)) {
+    Logger::udr_db().error(
+        "[UE Id %s] mysql_stmt_bind_param failed: %s", ue_id,
+        mysql_stmt_error(stmt));
+    mysql_stmt_close(stmt);
+    return false;
+  }
+
+  if (mysql_stmt_execute(stmt)) {
+    Logger::udr_db().error(
+        "[UE Id %s] mysql_stmt_execute failed: %s", ue_id,
+        mysql_stmt_error(stmt));
+    mysql_stmt_close(stmt);
+    return false;
+  }
+
+  const size_t COL_BUF_SIZE = 65535;
+  char lpi_buf[COL_BUF_SIZE]              = {};
+  char unrelated_class_buf[COL_BUF_SIZE]  = {};
+  char plmn_operator_buf[COL_BUF_SIZE]    = {};
+  unsigned long lpi_len = 0, unrelated_len = 0, plmn_len = 0;
+  my_bool lpi_null = 0, unrelated_null = 0, plmn_null = 0;
+
+  MYSQL_BIND bind_result[3] = {};
+  bind_result[0].buffer_type   = MYSQL_TYPE_STRING;
+  bind_result[0].buffer        = lpi_buf;
+  bind_result[0].buffer_length = COL_BUF_SIZE;
+  bind_result[0].length        = &lpi_len;
+  bind_result[0].is_null       = &lpi_null;
+
+  bind_result[1].buffer_type   = MYSQL_TYPE_STRING;
+  bind_result[1].buffer        = unrelated_class_buf;
+  bind_result[1].buffer_length = COL_BUF_SIZE;
+  bind_result[1].length        = &unrelated_len;
+  bind_result[1].is_null       = &unrelated_null;
+
+  bind_result[2].buffer_type   = MYSQL_TYPE_STRING;
+  bind_result[2].buffer        = plmn_operator_buf;
+  bind_result[2].buffer_length = COL_BUF_SIZE;
+  bind_result[2].length        = &plmn_len;
+  bind_result[2].is_null       = &plmn_null;
+
+  if (mysql_stmt_bind_result(stmt, bind_result)) {
+    Logger::udr_db().error(
+        "[UE Id %s] mysql_stmt_bind_result failed: %s", ue_id,
+        mysql_stmt_error(stmt));
+    mysql_stmt_close(stmt);
+    return false;
+  }
+
+  mysql_stmt_store_result(stmt);
+
+  if (mysql_stmt_fetch(stmt) == 0) {
+    try {
+      if (!lpi_null && lpi_len > 0) {
+        Lpi lpi;
+        nlohmann::json::parse(std::string(lpi_buf, lpi_len)).get_to(lpi);
+        lcs_privacy_data.setLpi(lpi);
+      }
+    } catch (std::exception& e) {
+      Logger::udr_db().error(
+          "[UE Id %s] %s: error parsing field lpi: %s", ue_id,
+          DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, e.what());
+    }
+    try {
+      if (!unrelated_null && unrelated_len > 0) {
+        std::string val(unrelated_class_buf, unrelated_len);
+        if (val != "null") {
           UnrelatedClass unrelated_class;
-          nlohmann::json::parse(row[i]).get_to(unrelated_class);
+          nlohmann::json::parse(val).get_to(unrelated_class);
           lcs_privacy_data.setUnrelatedClass(unrelated_class);
-        } else if (
-            boost::iequals("plmnOperatorClasses", field->name) &&
-            row[i] != nullptr) {
+        }
+      }
+    } catch (std::exception& e) {
+      Logger::udr_db().error(
+          "[UE Id %s] %s: error parsing field unrelatedClass: %s", ue_id,
+          DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, e.what());
+    }
+    try {
+      if (!plmn_null && plmn_len > 0) {
+        std::string val(plmn_operator_buf, plmn_len);
+        if (val != "null") {
           std::vector<PlmnOperatorClass> plmn_operator_classes;
-          nlohmann::json::parse(row[i]).get_to(plmn_operator_classes);
+          nlohmann::json::parse(val).get_to(plmn_operator_classes);
           lcs_privacy_data.setPlmnOperatorClasses(plmn_operator_classes);
         }
-      } catch (std::exception& e) {
-        Logger::udr_db().error(
-            "[UE Id %s] %s: error parsing field %s: %s", ue_id,
-            DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, field->name,
-            e.what());
       }
+    } catch (std::exception& e) {
+      Logger::udr_db().error(
+          "[UE Id %s] %s: error parsing field plmnOperatorClasses: %s", ue_id,
+          DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, e.what());
     }
 
     nlohmann::json j;
@@ -3139,11 +3203,11 @@ bool mysql_db::query_lcs_privacy_data(
         DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, j.dump());
   } else {
     Logger::udr_db().error(
-        "[UE Id %s] %s no data！SQL Query: %s", ue_id,
-        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, query);
+        "[UE Id %s] %s no data", ue_id,
+        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL);
   }
 
-  mysql_free_result(res);
+  mysql_stmt_close(stmt);
   return true;
 }
 
@@ -3173,20 +3237,67 @@ bool mysql_db::create_lcs_privacy_data(
   const std::string query =
       "REPLACE INTO " +
       std::string(DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA) +
-      " SET ueid='" + ue_id + "'" +
-      ",lpi='" + lpi_str + "'" +
-      ",unrelatedClass='" + unrelated_class_str + "'" +
-      ",plmnOperatorClasses='" + plmn_operator_str + "'";
+      " (ueid, lpi, unrelatedClass, plmnOperatorClasses) VALUES (?, ?, ?, ?)";
 
-  Logger::udr_db().debug("[UE Id %s] SQL Query: %s", ue_id, query);
-
-  if (mysql_real_query(
-          &mysql_connector, query.c_str(), (unsigned long) query.size())) {
+  MYSQL_STMT* stmt = mysql_stmt_init(&mysql_connector);
+  if (!stmt) {
     Logger::udr_db().error(
-        "[UE Id %s] %s mysql_real_query failure! SQL Query %s", ue_id,
-        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, query);
+        "[UE Id %s] mysql_stmt_init failed", ue_id);
     return false;
   }
+
+  if (mysql_stmt_prepare(stmt, query.c_str(), query.size())) {
+    Logger::udr_db().error(
+        "[UE Id %s] mysql_stmt_prepare failed: %s", ue_id,
+        mysql_stmt_error(stmt));
+    mysql_stmt_close(stmt);
+    return false;
+  }
+
+  MYSQL_BIND bind_param[4]       = {};
+  unsigned long ue_id_len        = ue_id.size();
+  unsigned long lpi_len          = lpi_str.size();
+  unsigned long unrelated_len    = unrelated_class_str.size();
+  unsigned long plmn_len         = plmn_operator_str.size();
+
+  bind_param[0].buffer_type   = MYSQL_TYPE_STRING;
+  bind_param[0].buffer        = const_cast<char*>(ue_id.c_str());
+  bind_param[0].buffer_length = ue_id.size();
+  bind_param[0].length        = &ue_id_len;
+
+  bind_param[1].buffer_type   = MYSQL_TYPE_STRING;
+  bind_param[1].buffer        = const_cast<char*>(lpi_str.c_str());
+  bind_param[1].buffer_length = lpi_str.size();
+  bind_param[1].length        = &lpi_len;
+
+  bind_param[2].buffer_type   = MYSQL_TYPE_STRING;
+  bind_param[2].buffer        = const_cast<char*>(unrelated_class_str.c_str());
+  bind_param[2].buffer_length = unrelated_class_str.size();
+  bind_param[2].length        = &unrelated_len;
+
+  bind_param[3].buffer_type   = MYSQL_TYPE_STRING;
+  bind_param[3].buffer        = const_cast<char*>(plmn_operator_str.c_str());
+  bind_param[3].buffer_length = plmn_operator_str.size();
+  bind_param[3].length        = &plmn_len;
+
+  if (mysql_stmt_bind_param(stmt, bind_param)) {
+    Logger::udr_db().error(
+        "[UE Id %s] mysql_stmt_bind_param failed: %s", ue_id,
+        mysql_stmt_error(stmt));
+    mysql_stmt_close(stmt);
+    return false;
+  }
+
+  if (mysql_stmt_execute(stmt)) {
+    Logger::udr_db().error(
+        "[UE Id %s] %s mysql_stmt_execute failed: %s", ue_id,
+        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL,
+        mysql_stmt_error(stmt));
+    mysql_stmt_close(stmt);
+    return false;
+  }
+
+  mysql_stmt_close(stmt);
 
   json_data = lcs_privacy_data;
   Logger::udr_db().debug(
@@ -3206,17 +3317,48 @@ bool mysql_db::delete_lcs_privacy_data(
   const std::string query =
       "DELETE FROM " +
       std::string(DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA) +
-      " WHERE ueid='" + ue_id + "'";
+      " WHERE ueid = ?";
 
-  Logger::udr_db().debug("[UE Id %s] SQL Query: %s", ue_id, query);
-
-  if (mysql_real_query(
-          &mysql_connector, query.c_str(), (unsigned long) query.size())) {
+  MYSQL_STMT* stmt = mysql_stmt_init(&mysql_connector);
+  if (!stmt) {
     Logger::udr_db().error(
-        "[UE Id %s] %s mysql_real_query failure! SQL Query %s", ue_id,
-        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL, query);
+        "[UE Id %s] mysql_stmt_init failed", ue_id);
     return false;
   }
+
+  if (mysql_stmt_prepare(stmt, query.c_str(), query.size())) {
+    Logger::udr_db().error(
+        "[UE Id %s] mysql_stmt_prepare failed: %s", ue_id,
+        mysql_stmt_error(stmt));
+    mysql_stmt_close(stmt);
+    return false;
+  }
+
+  MYSQL_BIND bind_param[1] = {};
+  unsigned long ue_id_len = ue_id.size();
+  bind_param[0].buffer_type   = MYSQL_TYPE_STRING;
+  bind_param[0].buffer        = const_cast<char*>(ue_id.c_str());
+  bind_param[0].buffer_length = ue_id.size();
+  bind_param[0].length        = &ue_id_len;
+
+  if (mysql_stmt_bind_param(stmt, bind_param)) {
+    Logger::udr_db().error(
+        "[UE Id %s] mysql_stmt_bind_param failed: %s", ue_id,
+        mysql_stmt_error(stmt));
+    mysql_stmt_close(stmt);
+    return false;
+  }
+
+  if (mysql_stmt_execute(stmt)) {
+    Logger::udr_db().error(
+        "[UE Id %s] %s mysql_stmt_execute failed: %s", ue_id,
+        DATABASE_LCS_PRIVACY_SUBSCRIPTION_DATA_LABEL,
+        mysql_stmt_error(stmt));
+    mysql_stmt_close(stmt);
+    return false;
+  }
+
+  mysql_stmt_close(stmt);
 
   Logger::udr_db().debug(
       "[UE Id %s] %s DELETE - successful", ue_id,

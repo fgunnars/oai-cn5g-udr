@@ -4,7 +4,11 @@
 
 #include "udr_app.hpp"
 
+#include <set>
+
 #include "3gpp_29.500.h"
+#include "lcs_audit.hpp"
+#include "lcs_metrics.hpp"
 #include "lcs_mml_handler.hpp"
 #include "AccessAndMobilitySubscriptionData.h"
 #include "AuthenticationSubscription.h"
@@ -40,6 +44,8 @@ udr_app::udr_app(const std::string& config_file, udr_event& ev)
   }
 
   m_mml_handler = std::make_unique<lcs_mml_handler>(this);
+
+  lcs_metrics::instance().start_exposer(9090);
 }
 
 //------------------------------------------------------------------------------
@@ -789,6 +795,7 @@ bool udr_app::handle_update_configuration(
 //------------------------------------------------------------------------------
 void udr_app::handle_query_lcs_privacy_data(
     const std::string& ue_id, nlohmann::json& response_data, uint32_t& code) {
+  lcs_metrics::scoped_timer timer("GET");
   Logger::udr_app().info(
       "[UE Id %s] Retrieve the LCS privacy subscription data", ue_id.c_str());
 
@@ -796,16 +803,19 @@ void udr_app::handle_query_lcs_privacy_data(
   std::string prefix = {};
   if (!get_supi(ue_id, imsi, prefix)) {
     code = oai::common::sbi::http_status_code::NOT_FOUND;
+    lcs_metrics::instance().inc_request("GET", "error");
     return;
   }
 
   if (db_connector->query_lcs_privacy_data(imsi, response_data)) {
     code = oai::common::sbi::http_status_code::OK;
+    lcs_metrics::instance().inc_request("GET", "ok");
     Logger::udr_app().info(
         "[UE Id %s] LcsPrivacyData: %s", ue_id.c_str(),
         response_data.dump().c_str());
   } else {
     code = oai::common::sbi::http_status_code::NOT_FOUND;
+    lcs_metrics::instance().inc_request("GET", "error");
   }
   return;
 }
@@ -814,6 +824,7 @@ void udr_app::handle_query_lcs_privacy_data(
 void udr_app::handle_create_lcs_privacy_data(
     const std::string& ue_id, const nlohmann::json& lcs_privacy_data,
     nlohmann::json& response_data, uint32_t& code) {
+  lcs_metrics::scoped_timer timer("PUT");
   Logger::udr_app().info(
       "[UE Id %s] Create or update the LCS privacy subscription data",
       ue_id.c_str());
@@ -825,14 +836,70 @@ void udr_app::handle_create_lcs_privacy_data(
     return;
   }
 
+  static const std::set<std::string> valid_lpi = {
+      "LOCATION_NOT_ALLOWED",
+      "LOCATION_ALLOWED_WITHOUT_NOTIFICATION",
+      "LOCATION_ALLOWED_WITH_NOTIFICATION",
+      "LOCATION_ALLOWED_WITHOUT_RESPONSE",
+      "LOCATION_RESTRICTED_WITHOUT_RESPONSE"};
+  static const std::set<std::string> valid_action = {
+      "LOCATION_NOT_ALLOWED",
+      "LOCATION_ALLOWED_WITHOUT_NOTIFICATION",
+      "LOCATION_ALLOWED_WITH_NOTIFICATION",
+      "LOCATION_ALLOWED_WITHOUT_RESPONSE",
+      "LOCATION_RESTRICTED_WITHOUT_RESPONSE"};
+
+  try {
+    if (lcs_privacy_data.contains("lpi") &&
+        lcs_privacy_data["lpi"].contains("locationPrivacyInd")) {
+      std::string val =
+          lcs_privacy_data["lpi"]["locationPrivacyInd"].get<std::string>();
+      if (valid_lpi.find(val) == valid_lpi.end()) {
+        response_data = {{"error", "invalid locationPrivacyInd: " + val}};
+        code = oai::common::sbi::http_status_code::BAD_REQUEST;
+        return;
+      }
+    }
+
+    if (lcs_privacy_data.contains("unrelatedClass") &&
+        lcs_privacy_data["unrelatedClass"]
+            .contains("nonExternalUnrelatedClass")) {
+      auto& nec = lcs_privacy_data["unrelatedClass"]
+                                   ["nonExternalUnrelatedClass"];
+      if (nec.contains("lcsClientNonExternals")) {
+        for (auto& entry : nec["lcsClientNonExternals"]) {
+          if (entry.contains("privacyCheckRelatedAction")) {
+            std::string val =
+                entry["privacyCheckRelatedAction"].get<std::string>();
+            if (valid_action.find(val) == valid_action.end()) {
+              response_data = {
+                  {"error", "invalid privacyCheckRelatedAction: " + val}};
+              code = oai::common::sbi::http_status_code::BAD_REQUEST;
+              return;
+            }
+          }
+        }
+      }
+    }
+  } catch (std::exception& e) {
+    response_data = {{"error", std::string("invalid JSON structure: ") +
+                                   e.what()}};
+    code = oai::common::sbi::http_status_code::BAD_REQUEST;
+    return;
+  }
+
   if (db_connector->create_lcs_privacy_data(
           imsi, lcs_privacy_data, response_data)) {
     code = oai::common::sbi::http_status_code::CREATED;
+    lcs_metrics::instance().inc_request("PUT", "ok");
+    lcs_audit::log_write("PUT", ue_id, "created");
     Logger::udr_app().info(
         "[UE Id %s] LcsPrivacyData stored: %s", ue_id.c_str(),
         response_data.dump().c_str());
   } else {
     code = oai::common::sbi::http_status_code::INTERNAL_SERVER_ERROR;
+    lcs_metrics::instance().inc_request("PUT", "error");
+    lcs_audit::log_write("PUT", ue_id, "failed");
   }
   return;
 }
@@ -840,6 +907,7 @@ void udr_app::handle_create_lcs_privacy_data(
 //------------------------------------------------------------------------------
 void udr_app::handle_delete_lcs_privacy_data(
     const std::string& ue_id, nlohmann::json& response_data, uint32_t& code) {
+  lcs_metrics::scoped_timer timer("DELETE");
   Logger::udr_app().info(
       "[UE Id %s] Delete the LCS privacy subscription data", ue_id.c_str());
 
@@ -847,15 +915,19 @@ void udr_app::handle_delete_lcs_privacy_data(
   std::string prefix = {};
   if (!get_supi(ue_id, imsi, prefix)) {
     code = oai::common::sbi::http_status_code::NOT_FOUND;
+    lcs_metrics::instance().inc_request("DELETE", "error");
     return;
   }
 
   if (db_connector->delete_lcs_privacy_data(imsi, response_data)) {
     code = oai::common::sbi::http_status_code::NO_CONTENT;
+    lcs_metrics::instance().inc_request("DELETE", "ok");
+    lcs_audit::log_write("DELETE", ue_id, "deleted");
     Logger::udr_app().info(
         "[UE Id %s] LcsPrivacyData deleted", ue_id.c_str());
   } else {
     code = oai::common::sbi::http_status_code::NOT_FOUND;
+    lcs_metrics::instance().inc_request("DELETE", "error");
   }
   return;
 }
@@ -884,8 +956,11 @@ bool udr_app::get_supi(
 //------------------------------------------------------------------------------
 void udr_app::handle_mml_command(
     const std::string& body, std::string& response_text, uint32_t& code) {
+  lcs_metrics::scoped_timer timer("MML");
   Logger::udr_app().info("Handle MML command");
   response_text = m_mml_handler->execute_all(body);
+  lcs_metrics::instance().inc_provisioning("mml", "ok");
+  lcs_audit::log_write("MML", "batch", "executed");
   code = oai::common::sbi::http_status_code::OK;
 }
 
@@ -893,6 +968,7 @@ void udr_app::handle_mml_command(
 void udr_app::handle_batch_provision(
     const nlohmann::json& request_body,
     nlohmann::json& response_data, uint32_t& code) {
+  lcs_metrics::scoped_timer timer("BATCH_PROVISION");
   Logger::udr_app().info("Handle batch provision");
 
   if (!request_body.contains("ueids") ||
@@ -915,6 +991,12 @@ void udr_app::handle_batch_provision(
 
   for (auto& ueid_val : ueids) {
     std::string imsi = ueid_val.get<std::string>();
+
+    if (!lcs_mml_handler::is_valid_imsi(imsi)) {
+      results.push_back({{"ueid", imsi}, {"status", "invalid_imsi"}});
+      continue;
+    }
+
     std::string ue_id = "imsi-" + imsi;
 
     nlohmann::json resp;
@@ -925,6 +1007,14 @@ void udr_app::handle_batch_provision(
     results.push_back({{"ueid", imsi}, {"status", status}});
   }
 
+  size_t success = 0, failed = 0;
+  for (auto& r : results) {
+    if (r["status"] == "created") success++;
+    else failed++;
+  }
+  lcs_metrics::instance().inc_provisioning("batch_provision", "ok");
+  lcs_audit::log_batch("BATCH_PROVISION", results.size(), success, failed);
+
   response_data = {{"results", results}};
   code = oai::common::sbi::http_status_code::OK;
 }
@@ -933,6 +1023,7 @@ void udr_app::handle_batch_provision(
 void udr_app::handle_batch_delete(
     const nlohmann::json& request_body,
     nlohmann::json& response_data, uint32_t& code) {
+  lcs_metrics::scoped_timer timer("BATCH_DELETE");
   Logger::udr_app().info("Handle batch delete");
 
   if (!request_body.contains("ueids") ||
@@ -953,6 +1044,12 @@ void udr_app::handle_batch_delete(
 
   for (auto& ueid_val : ueids) {
     std::string imsi = ueid_val.get<std::string>();
+
+    if (!lcs_mml_handler::is_valid_imsi(imsi)) {
+      results.push_back({{"ueid", imsi}, {"status", "invalid_imsi"}});
+      continue;
+    }
+
     std::string ue_id = "imsi-" + imsi;
 
     nlohmann::json resp;
@@ -962,6 +1059,14 @@ void udr_app::handle_batch_delete(
     std::string status = (op_code == 204) ? "deleted" : "not_found";
     results.push_back({{"ueid", imsi}, {"status", status}});
   }
+
+  size_t del_success = 0, del_failed = 0;
+  for (auto& r : results) {
+    if (r["status"] == "deleted") del_success++;
+    else del_failed++;
+  }
+  lcs_metrics::instance().inc_provisioning("batch_delete", "ok");
+  lcs_audit::log_batch("BATCH_DELETE", results.size(), del_success, del_failed);
 
   response_data = {{"results", results}};
   code = oai::common::sbi::http_status_code::OK;

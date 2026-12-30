@@ -28,6 +28,7 @@ class lcs_mml_handler {
   explicit lcs_mml_handler(udr_app* app);
 
   static MmlCommand parse(const std::string& line);
+  static bool is_valid_imsi(const std::string& imsi);
   std::string execute(const MmlCommand& cmd);
   std::string execute_all(const std::string& body);
 

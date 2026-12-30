@@ -14,11 +14,15 @@ include_directories(${SRC_TOP_DIR}/${MOUNTED_COMMON}/http)
 include_directories(${SRC_TOP_DIR}/${MOUNTED_COMMON}/utils)
 
 
+find_package(prometheus-cpp CONFIG REQUIRED)
+
 add_library (UDR STATIC
   udr_app.cpp
   udr_config.cpp
   udr_config_yaml.cpp
   lcs_mml_handler.cpp
+  lcs_metrics.cpp
+  lcs_audit.cpp
   sbi/udr_profile.cpp
   sbi/udr_nrf.cpp
   event_handling/udr_event.cpp
@@ -28,6 +32,6 @@ add_library (UDR STATIC
   database/mongo_db.cpp
 )
 
-target_link_libraries (UDR mongo::mongocxx_shared mongo::bsoncxx_shared)
+target_link_libraries (UDR mongo::mongocxx_shared mongo::bsoncxx_shared prometheus-cpp::pull prometheus-cpp::core)
 
 

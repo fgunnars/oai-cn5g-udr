@@ -49,6 +49,18 @@ RUN ./build_udr --install-deps --force && \
 # BUILDER IMAGE
 #---------------------------------------------------------------------
 FROM oai-udr-base AS oai-udr-builder
+
+# Build prometheus-cpp
+WORKDIR /tmp
+RUN git clone --depth 1 --recurse-submodules https://github.com/jupp0r/prometheus-cpp.git && \
+    cd prometheus-cpp && \
+    cmake -B _build -DENABLE_PUSH=OFF -DENABLE_COMPRESSION=OFF \
+          -DENABLE_TESTING=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON && \
+    cmake --build _build --parallel $(nproc) && \
+    cmake --install _build && \
+    ldconfig && \
+    rm -rf /tmp/prometheus-cpp
+
 # Copying source code
 COPY . /openair-udr
 # Building UDR
@@ -136,6 +148,8 @@ COPY --from=oai-udr-builder \
     /usr/local/lib/libbsoncxx1.so.1 \
     /usr/local/lib/libmongoc2.so.2* \
     /usr/local/lib/libbson2.so.2* \
+    /usr/local/lib/libprometheus-cpp-pull.so* \
+    /usr/local/lib/libprometheus-cpp-core.so* \
     /usr/local/lib/
 
 RUN ldconfig && \

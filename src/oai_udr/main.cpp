@@ -142,6 +142,7 @@ int main(int argc, char** argv) {
   Logger::set_lttng(static_cast<bool>(lttng_config_yaml->is_lttng_active()));
 
   Logger::init("udr", Options::getlogStdout(), Options::getlogRotFilelog());
+  Logger::apply_json_format_if_configured();
   Logger::system().startup("Options parsed");
 
   std::signal(SIGTERM, my_app_signal_handler);

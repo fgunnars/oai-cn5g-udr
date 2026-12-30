@@ -34,6 +34,15 @@ const std::map<std::string, std::string> lcs_mml_handler::ENUM_TO_MML = {
 lcs_mml_handler::lcs_mml_handler(udr_app* app) : m_app(app) {}
 
 //------------------------------------------------------------------------------
+bool lcs_mml_handler::is_valid_imsi(const std::string& imsi) {
+  if (imsi.size() < 5 || imsi.size() > 15) return false;
+  for (char c : imsi) {
+    if (c < '0' || c > '9') return false;
+  }
+  return true;
+}
+
+//------------------------------------------------------------------------------
 MmlCommand lcs_mml_handler::parse(const std::string& line) {
   MmlCommand result;
   std::string trimmed = line;
@@ -353,12 +362,17 @@ std::string lcs_mml_handler::execute(const MmlCommand& cmd) {
   std::transform(upper_cmd.begin(), upper_cmd.end(), upper_cmd.begin(),
                  ::toupper);
 
+  auto it_imsi = cmd.params.find("IMSI");
+  if (it_imsi != cmd.params.end() && !is_valid_imsi(it_imsi->second)) {
+    return upper_cmd + " — FAULT: invalid IMSI '" + it_imsi->second +
+           "' (must be 5-15 digits)";
+  }
+
   if (upper_cmd == "HGLCE") {
-    auto it = cmd.params.find("IMSI");
-    if (it == cmd.params.end()) {
+    if (it_imsi == cmd.params.end()) {
       return "HGLCE — FAULT: IMSI parameter required";
     }
-    return execute_hglce(it->second);
+    return execute_hglce(it_imsi->second);
   }
   if (upper_cmd == "HGLCI") return execute_hglci(cmd);
   if (upper_cmd == "HGLCM") return execute_hglcm(cmd);
